@@ -5,6 +5,7 @@ from datetime import date
 from google import genai
 from google.genai import types
 
+from core.gemini import generate_with_fallback
 from core.models import Memory
 
 PROMPT = """Extract one fact from the statement as JSON with keys:
@@ -19,8 +20,8 @@ Statement: {text}"""
 def extract(text: str, source: str, trust: float, said_on: date, existing: list[Memory]) -> Memory:
     keys = sorted({(m.subject, m.attribute) for m in existing})
     client = genai.Client(api_key=os.environ["GEMINI_API_KEY"])
-    res = client.models.generate_content(
-        model=os.getenv("GEMINI_MODEL", "gemini-3.8-flash"),
+    res = generate_with_fallback(
+        client,
         contents=PROMPT.format(keys=keys, text=text, said_on=said_on),
         config=types.GenerateContentConfig(response_mime_type="application/json"),
     )

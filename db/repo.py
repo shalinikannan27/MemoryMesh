@@ -39,4 +39,19 @@ def save(changed: list[Memory], new_id: str, decision: Decision) -> None:
 
 def load_decisions() -> list[dict]:
     with _conn() as c:
-        return c.execute("select action, reason, created_at from decisions order by id desc").fetchall()
+        return c.execute(
+            "select old_id, new_id, action, reason, created_at from decisions order by id desc"
+        ).fetchall()
+
+
+def reverify(memory_id: str) -> None:
+    with _conn() as c:
+        c.execute(
+            "update memories set status='current' where id=%s and status='suspect'",
+            (memory_id,),
+        )
+
+
+def clear_all() -> None:
+    with _conn() as c:
+        c.execute("truncate table decisions, memories restart identity")

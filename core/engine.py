@@ -12,6 +12,22 @@ def _same_key(a: Memory, b: Memory) -> bool:
     return _norm(a.subject) == _norm(b.subject) and _norm(a.attribute) == _norm(b.attribute)
 
 
+def _mark_dependents_suspect(memory_id: str, existing: list[Memory]) -> list[Memory]:
+    pending = [memory_id]
+    visited = {memory_id}
+    changed = []
+    while pending:
+        dependency_id = pending.pop(0)
+        for memory in existing:
+            if dependency_id not in memory.depends_on or memory.id in visited:
+                continue
+            visited.add(memory.id)
+            memory.status = "suspect"
+            changed.append(memory)
+            pending.append(memory.id)
+    return changed
+
+
 def resolve(new: Memory, existing: list[Memory]) -> tuple[Decision, list[Memory]]:
     """Return the decision and every memory that must be saved."""
     same = [m for m in existing if _same_key(m, new) and m.status != "rejected"]
@@ -40,5 +56,10 @@ def resolve(new: Memory, existing: list[Memory]) -> tuple[Decision, list[Memory]
         new.status, new.valid_to = "historical", old.valid_from
         return Decision("backfill", "Older information, stored as history.", old.id), [new]
 
+    if _norm(new.value).startswith(_norm(old.value)) and len(_norm(new.value)) > len(_norm(old.value)):
+        old.status, old.valid_to = "historical", new.valid_from
+        return Decision("modify", f"{old.value} -> {new.value}", old.id), [old, new]
+
     old.status, old.valid_to = "historical", new.valid_from
-    return Decision("replace", f"{old.value} -> {new.value}", old.id), [old, new]
+    dependents = _mark_dependents_suspect(old.id, existing)
+    return Decision("replace", f"{old.value} -> {new.value}", old.id), [old, new, *dependents]
