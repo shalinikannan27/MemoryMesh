@@ -1,0 +1,7 @@
+streamlit
+google-genai
+psycopg[binary]
+python-dotenv
+networkx
+pyvis
+pytest
